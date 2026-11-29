@@ -1,9 +1,9 @@
 {
- "name": "Attendance System",
+ "name": "Attendance App",
  "short_name": "Attendance",
  "lang": "en",
  "dir": "ltr",
- "start_url": "/attendance/",
+ "start_url": "/attendance/?v=2",
  "scope": "/attendance/",
  "display": "standalone",
  "background_color": "#0b1220",
@@ -28,5 +28,5 @@
    "purpose": "maskable"
   }
  ],
- "id": "/attendance/"
+ "id": "/attendance/?app=v2"
 }
