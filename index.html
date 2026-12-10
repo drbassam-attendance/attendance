@@ -98,6 +98,7 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .roster .nm small{color:var(--muted);display:block}
 .mini{display:flex;gap:4px}
 .mini button{border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:8px;min-width:36px;height:36px;font-weight:700;cursor:pointer}
+[dir=rtl] .mini button{min-width:0;padding:0 7px;font-size:12.5px;letter-spacing:0}
 .mini button.on.present{background:var(--ok);color:#fff;border-color:var(--ok)}
 .mini button.on.late{background:var(--warn);color:#fff;border-color:var(--warn)}
 .mini button.on.absent{background:var(--bad);color:#fff;border-color:var(--bad)}
@@ -441,7 +442,7 @@ function scanView(root){
     roster.replaceChildren(...pr.map(p=>{
       const a=att[p.id];
       return h('div',{class:'r'},h('div',{class:'nm'},p.full_name,h('small',{},(p.student_no||'')+(hdm[p.id]!=null&&hdm[p.id]!==dowOf(date)?tpl(' · his day is {d} (will wait for approval)',{d:T(DOW3[hdm[p.id]])}):''))),
-        h('div',{class:'mini'},Object.keys(ST).map(k=>h('button',{class:(a&&a.status===k?'on ':'')+k,title:ST[k],onclick:()=>mark(p.id,k)},ST[k][0]))));
+        h('div',{class:'mini'},Object.keys(ST).map(k=>h('button',{class:(a&&a.status===k?'on ':'')+k,title:ST[k],onclick:()=>mark(p.id,k)},(LANG==='ar'?T(ST[k]):ST[k][0])))));
     }));
     if(!pr.length)roster.append(h('div',{class:'empty'},'No students in this course'));
   }
@@ -628,7 +629,7 @@ function scanView(root){
       h('div',{class:'scanbox'},code,h('button',{class:'btn',onclick:()=>{submit(code.value);code.value='';}},'Add'),h('button',{class:'btn sec',onclick:toggleCam},'📷')),
       h('div',{class:'muted',style:'margin-top:6px'},'A USB barcode reader types the code and presses Enter by itself. Or use the camera.'),
       camBox,feed),
-    h('div',{class:'card'},h('h2',{},'Roster for today ',sum),roster));
+    h('div',{class:'card'},h('h2',{},'Roster for today',' ',sum),roster));
   loadRoster();updateBadge();drawToday();if(matchMedia('(pointer:fine)').matches)setTimeout(()=>code.focus(),100);
   const obs=new MutationObserver(()=>{if(!document.body.contains(root)){if(cam)cam.stop();obs.disconnect();}});
   obs.observe(document.body,{childList:true,subtree:true});
