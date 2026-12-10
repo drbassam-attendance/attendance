@@ -2817,6 +2817,7 @@ function scanView(root){
       t.el=el;t.prep=prep;
       document.body.append(el);try{await document.documentElement.requestFullscreen();}catch(e){}targets.push(t);
     }else if(mode==='pip'){
+      if(/;\s*wv\)/.test(navigator.userAgent)){return startShow('full');}
       let win=null;
       try{if(window.documentPictureInPicture)win=await documentPictureInPicture.requestWindow({width:300,height:400});}catch(e){}
       if(!win){win=window.open('','qrpop','width=300,height=400');}
@@ -2848,7 +2849,7 @@ function scanView(root){
       if(s<=0){clearInterval(L.t1);clearInterval(L.t3);L.targets.forEach(t=>{if(t.el)t.el.remove();if(t.win&&!t.win.closed)try{t.win.close();}catch(e){}});L.targets=L.targets.filter(t=>t.qr===L.mini);L.mini.innerHTML='';L.minicode.textContent='Display time is over';if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}},1000);
   }
   async function openStatic(){
-    const pos=await getLoc();const mn=+mins.value;
+    const pos=await Promise.race([getLoc(),new Promise(r=>setTimeout(()=>r(null),5000))]);const mn=+mins.value;
     const {data,error}=await sb.rpc('open_window',{p_course:courseId,p_minutes:mn,p_lat:pos?pos.latitude:null,p_lon:pos?pos.longitude:null,p_acc:pos?pos.accuracy:null});
     if(error||!data||!data.ok){toast('Could not open the window');return;}
     if(live)stopTimers();
