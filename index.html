@@ -2821,9 +2821,12 @@ function scanView(root){
       try{if(window.documentPictureInPicture)win=await documentPictureInPicture.requestWindow({width:300,height:400});}catch(e){}
       if(!win){win=window.open('','qrpop','width=300,height=400');}
       if(!win){toast('The browser blocked the floating window');return startShow('full');}
-      win.document.body.style.cssText='margin:0;background:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:10px;box-sizing:border-box;gap:6px';
-      try{win.document.head.insertAdjacentHTML('beforeend','<style>svg{width:100%;height:auto;display:block}</style>');}catch(e){}
-      const t=mk(win.document,win);t.qr.style.width='100%';win.document.body.append(t.qr,t.code,t.left);targets.push(t);
+      const pipHtml='<!doctype html><html dir="'+document.documentElement.dir+'"><head><meta charset="utf-8"><title>QR</title><style>html,body{margin:0;background:#fff;font-family:sans-serif}body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:10px;box-sizing:border-box;gap:6px}#q{width:100%}#q svg{width:100%;height:auto;display:block}#c{font:700 30px ui-monospace,monospace;text-align:center;direction:ltr;letter-spacing:3px;color:#111}#l{text-align:center;color:#555;font:15px sans-serif}</style></head><body><div id="q"></div><div id="c"></div><div id="l"></div></body></html>';
+      try{win.document.open();win.document.write(pipHtml);win.document.close();}catch(e){}
+      const pd=win.document;
+      const t={qr:pd.getElementById('q'),code:pd.getElementById('c'),left:pd.getElementById('l'),win};
+      if(!t.qr){t.qr=pd.createElement('div');t.code=pd.createElement('div');t.left=pd.createElement('div');pd.body.append(t.qr,t.code,t.left);}
+      targets.push(t);
     }
     try{await loadQR();}catch(e){toast('Could not load the QR library');return;}
     const mn=+mins.value;
