@@ -3243,7 +3243,7 @@ async function cardView(root){
   const {data:en}=await sb.from('enrollments').select('course_id,home_day').eq('student_id',p.id);
   const hm=Object.fromEntries((en||[]).map(e=>[e.course_id,e.home_day]));
   const row=(k,v)=>h('div',{class:'kv'},h('span',{},k),h('b',{},v||'—'));
-  root.append(h('div',{class:'card idcard'},
+  root.append(...[h('div',{class:'card idcard'},
     h('div',{class:'idh'},'Attendance card'),
     h('h2',{style:'text-align:center;margin:12px 0 6px'},p.full_name),
     row('ID',p.student_no),row('Email',p.email),row('Section',p.section),row('Card code',code),
@@ -3270,7 +3270,7 @@ async function cardView(root){
         const line=h('div',{class:'kv'},h('span',{},c.name+(c.code?` (${c.code})`:''),h('small',{class:'muted',style:'display:block'},sub)),pctEl);
         courseStat(c.id).then(x=>{if(!x){pctEl.textContent='—';return;}
           pctEl.textContent=tpl('{a}% present · {b}% absent',{a:x.pct,b:x.held.length?Math.round(x.abs*100/x.held.length):0});});
-        return line;}):h('div',{class:'muted'},'No courses yet.')));
+        return line;}):h('div',{class:'muted'},'No courses yet.'))].filter(Boolean));
 }
 async function courseStat(courseId){
   try{
@@ -3367,7 +3367,7 @@ async function manageView(root){
   /* ---------- waiting list: students who signed up themselves ---------- */
   const secList=[...new Set(profs.filter(p=>p.section&&String(p.section).trim()).map(p=>p.section))].sort();
   const sectionSelect=p=>{
-    const sel=h('select',{style:'min-height:36px;padding:6px 8px',onchange:async e=>{
+    const sel=h('select',{style:'min-height:36px;padding:6px 8px;min-width:92px',onchange:async e=>{
       const v=e.target.value;
       const r=await sb.from('profiles').update({section:v||null}).eq('id',p.id);
       if(r.error){toast('Could not save');return;}
