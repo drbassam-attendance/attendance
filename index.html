@@ -2500,6 +2500,8 @@ Object.assign(AR,{
  "Your account is waiting for approval":"حسابك مستني موافقة",
  "The admin has to approve your section before you can check in. Your ID: {n}. Keep it: you log in with your email and password.":"لازم الإدارة توافق على سكشنك قبل ما تسجل حضور. رقمك: {n}. احتفظ بيه، بتدخل بإيميلك والباسورد بتاعك.",
  "Section saved":"السكشن اتحفظ",
+ "{n} · still waiting for approval, not counted":"{n} · لسه مستني موافقة، مش بيتحسب",
+ "Your account is still waiting for the admin to approve your section":"حسابك لسه مستني موافقة الإدارة على سكشنك",
  "{n} confirmed from the waiting list":"اتأكد {n} من قائمة الانتظار",
  "A student who signed up himself and is still waiting for approval is confirmed automatically when his name or email is in the file, and his university ID from the file replaces the temporary number.":"الطالب اللي سجل نفسه ولسه في قائمة الانتظار بيتأكد لوحده لو اسمه أو إيميله في الملف، ورقمه الجامعي من الملف بياخد مكان الرقم المؤقت."
 });
@@ -2791,6 +2793,7 @@ function scanView(root){
       else{cls='ok';msg=tpl('{n} · checked in',{n:data.name});}
     }else if(data.error==='unknown_card')msg=tpl('Unknown card: {c}',{c});
     else if(data.error==='not_enrolled')msg=tpl('{n} · not enrolled in this course',{n:data.name});
+    else if(data.error==='pending')msg=tpl('{n} · still waiting for approval, not counted',{n:data.name});
     else msg=T('Not allowed');
     beep(cls==='ok');
     pushItem(cls,msg);
@@ -3300,7 +3303,7 @@ function checkinView(root){
     let cls='bad',msg='Connection problem';
     if(!error&&data){
       if(data.ok){cls=data.duplicate?'warn':'ok';msg=data.duplicate?tpl('You are already checked in to {c}',{c:data.course}):tpl('You are checked in to {c}',{c:data.course})+((data.off_day||data.flagged)?T(' (the teacher will review it)'):'');if(data.flagged)cls='warn';}
-      else msg=T(({closed:'Session is closed',window_closed:'Registration window is closed, ask the teacher to open it',bad_token:'Wrong or expired code, scan the code shown now',not_enrolled:'You are not enrolled in this course',not_student:'Students only'})[data.error]||'Could not check in');
+      else msg=T(({closed:'Session is closed',window_closed:'Registration window is closed, ask the teacher to open it',bad_token:'Wrong or expired code, scan the code shown now',not_enrolled:'You are not enrolled in this course',not_student:'Students only',pending:'Your account is still waiting for the admin to approve your section'})[data.error]||'Could not check in');
     }
     beep(cls==='ok');
     res.replaceChildren(h('div',{class:'item '+cls},h('span',{},msg)));
