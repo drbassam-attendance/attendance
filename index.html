@@ -3198,10 +3198,11 @@ function reportsView(root){
     const a=h('a',{href:URL.createObjectURL(blob),download:`attendance-${c.code||'course'}.csv`});document.body.append(a);a.click();a.remove();
   }
   /* ---------- one student, every course ---------- */
-  const srOut=h('div'),srList=h('div',{style:'margin-top:8px'});
+  const srOut=h('div'),srList=h('div',{style:'margin-top:8px'}),srCard=h('div',{class:'card',hidden:true},srOut);
   const srQ=h('input',{placeholder:'Search by name or number',dir:'auto',autocomplete:'off'});
   let srStudents=null;
   async function studentReport(st){
+    srCard.hidden=false;
     srOut.replaceChildren(h('div',{class:'empty'},'Calculating…'));
     const rows=[];
     for(const c of courses){
@@ -3225,7 +3226,7 @@ function reportsView(root){
             h('td',{colspan:'5',style:r.attended?'color:var(--ok);font-weight:700':'color:var(--mu)'},r.attended?T('Attended'):T('Did not check in')))
         : h('tr',{},h('td',{},cname(r.c),h('small',{class:'muted',style:'display:block'},r.st.home_day==null?'':T(DAYN[r.st.home_day]))),
             h('td',{},r.st.held.length),h('td',{},r.st.pre),h('td',{},r.st.abs),h('td',{},r.st.pend||''),
-            h('td',{style:r.st.pct<75?'color:var(--bad);font-weight:700':''},r.st.pct+'%'))));
+            h('td',{style:r.st.held.length&&r.st.pct<75?'color:var(--bad);font-weight:700':''},r.st.held.length?r.st.pct+'%':'—'))));
     srOut.replaceChildren(
       h('h2',{},st.full_name),
       h('div',{class:'muted',style:'margin-bottom:8px'},[st.student_no||'',st.section||'',st.bylaw?bylawTxt(st.bylaw):''].filter(Boolean).join(' · ')),
@@ -3244,7 +3245,7 @@ function reportsView(root){
   srQ.oninput=srSearch;
   root.append(h('div',{class:'card noprint'},h('h2',{},'Student report'),
     h('p',{class:'muted'},'One student in every course: attendance and absence. Search by name or number.'),
-    srQ,srList),h('div',{class:'card'},srOut));
+    srQ,srList),srCard);
   root.append(h('div',{class:'card noprint'},h('h2',{},'Reports'),
     h('label',{},'Course'),sel,
     h('div',{class:'row'},h('div',{},h('label',{},'From'),from),h('div',{},h('label',{},'To'),to)),
