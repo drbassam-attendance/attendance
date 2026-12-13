@@ -3518,7 +3518,7 @@ async function manageView(root){
          'Deleting the course deletes all of them for good. This cannot be undone.']
       : ['No attendance or enrollment is attached to this course.'];
     confirmDialog(tpl('Delete course: {c}',{c:d.name}),lines,'Delete course',async()=>{
-      const x=await sb.rpc('admin_course_delete',{p_course:c.id,p_force:true});
+      const x=await sb.rpc('admin_delete_course',{p_course:c.id,p_force:true});
       if(x.error||!x.data||!x.data.deleted){toast('Could not delete');return;}
       S.courses=S.courses.filter(y=>y.id!==c.id);
       toast('Course deleted');reload();
