@@ -2514,6 +2514,21 @@ Object.assign(AR,{
  "Not enrolled in any course.":"مش مسجل في أي مادة.",
  "{a} of {b}":"{a} من {b}"
 });
+Object.assign(AR,{
+ "Delete course":"حذف المادة",
+ "Delete this course":"حذف المادة",
+ "Deleting removes the course and everything recorded in it. You are asked first when attendance or exam records exist.":"الحذف بيشيل المادة وكل اللي اتسجل فيها. هنسألك الأول لو فيه حضور أو امتحان متسجل.",
+ "Cancel":"إلغاء",
+ "Course deleted":"المادة اتحذفت",
+ "Could not delete":"مقدرتش أحذف",
+ "Delete course: {c}":"حذف المادة: {c}",
+ "This course has {a} attendance records in {s} sessions and {e} enrolled students.":"المادة دي فيها {a} تسجيل حضور في {s} محاضرة و{e} طالب مسجل.",
+ "Deleting the course deletes all of them for good. This cannot be undone.":"حذف المادة بيمسح كل ده نهائي، ومش ممكن الرجوع فيه.",
+ "No attendance or enrollment is attached to this course.":"مفيش حضور ولا تسجيل طلبة على المادة دي.",
+ "{n} matched to the roster":"{n} اتطابقوا مع الكشف",
+ "Added. Email {e} · password {p}":"اتضاف. البريد {e} · الباسورد {p}",
+ "Enter the name and email. You get a password to give the teacher; they log in with it and can change it later with Forgot password.":"اكتب الاسم والبريد. هيطلعلك باسورد تديه للدكتور؛ بيدخل بيه ويقدر يغيره بعدين من نسيت كلمة السر."
+});
 function T(x){if(LANG!=='ar')return x;const k=String(x);return Object.prototype.hasOwnProperty.call(AR,k)?AR[k]:k;}
 function tpl(en,vars){let out=T(en);for(const k in (vars||{}))out=out.split('{'+k+'}').join(String(vars[k]));return out;}
 function applyLang(l){
@@ -2541,6 +2556,15 @@ function h(tag,attrs,...kids){
   return e;
 }
 function toast(m){const t=$('#toast');t.textContent=T(m);t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2600);}
+function confirmDialog(title,lines,okLabel,onOk){
+  const ov=h('div',{class:'overlay',style:'background:var(--ov);z-index:120;color:var(--txt)'});
+  const card=h('div',{class:'card',style:'max-width:440px;width:100%'},h('h2',{},title));
+  (lines||[]).forEach(l=>card.append(h('div',{class:'muted',style:'margin:6px 0'},l)));
+  const cancel=h('button',{class:'btn sec',onclick:()=>ov.remove()},'Cancel');
+  const ok=h('button',{class:'btn',style:'background:var(--bad);color:#fff',onclick:async()=>{ok.disabled=true;cancel.disabled=true;try{await onOk();}finally{ov.remove();}}},okLabel);
+  card.append(h('div',{class:'row',style:'margin-top:12px'},cancel,ok));
+  ov.append(card);document.body.append(ov);
+}
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 const dowOf=d=>new Date(d+'T00:00:00Z').getUTCDay();
 const fmtD=d=>{const [y,m,dd]=d.split('-');return `${dd}/${m}`;};
@@ -2692,7 +2716,7 @@ function loginView(){
     const em=h('input',{type:'email',autocomplete:'username',dir:'ltr',required:true});
     const pw=h('input',{type:'password',autocomplete:mode==='in'?'current-password':'new-password',dir:'ltr',required:true,minlength:mode==='in'?null:6});
     const code=h('input',{dir:'ltr',autocomplete:'off',required:true});
-    const btn=h('button',{class:'btn block',type:'submit'},mode==='in'?'Log in':mode==='up'?'Activate account':'Change password');
+    const btn=h('button',{class:'btn block',type:'submit'},mode==='in'?'Log in':'Change password');
     const f=h('form',{onsubmit:async e=>{
       e.preventDefault();err.hidden=true;btn.disabled=true;
       if(mode==='rs'){
@@ -2701,25 +2725,18 @@ function loginView(){
         if(error||!data){err.textContent=T('The code is wrong or expired. Ask the admin for a new code.');err.hidden=false;return;}
         mode='in';draw();toast('Password changed, please log in');return;
       }
-      if(mode==='in'){
-        const {error}=await sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value});
-        btn.disabled=false;
-        if(error){err.textContent=T('Wrong email or password');err.hidden=false;return;}
-      }else{
-        const {data,error}=await sb.auth.signUp({email:em.value.trim(),password:pw.value,options:{data:{invite:code.value.trim()}}});
-        btn.disabled=false;
-        if(error||!data.session){err.textContent=T(error&&/already/i.test(error.message)?'This email is already activated, please log in':'Details do not match the records, or the account is already active. Contact the admin.');err.hidden=false;return;}
-      }
+      const {error}=await sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value});
+      btn.disabled=false;
+      if(error){err.textContent=T('Wrong email or password');err.hidden=false;return;}
       await loadProfile();render();
     }},h('label',{},'Email'),em,
-      mode==='in'?null:[h('label',{},mode==='rs'?'Reset code from the admin':'Activation code (your student ID, or the code the admin gave you)'),code],
+      mode==='in'?null:[h('label',{},'Reset code from the admin'),code],
       h('label',{},mode==='in'?'Password':'Choose a new password (at least 6 characters)'),pw,err,btn);
     wrap.replaceChildren(...[h('img',{class:'logo',src:ICON,alt:''}),h('h1',{},'Attendance System'),
-      h('p',{class:'sub'},mode==='in'?'Already registered? Log in with your email and password':mode==='up'?'First-time login':'Reset password'),f,
-      h('p',{style:'text-align:center;margin-top:18px'},h('a',{href:'#',style:'color:var(--p);font-weight:700',onclick:e=>{e.preventDefault();mode=mode==='in'?'up':'in';draw();}},mode==='in'?'First-time login':'I have an account, log in')),
+      h('p',{class:'sub'},mode==='in'?'Already registered? Log in with your email and password':'Reset password'),f,
       mode==='in'?h('p',{style:'text-align:center;margin-top:6px'},h('a',{href:'#',style:'color:var(--p);font-weight:700',onclick:e=>{e.preventDefault();mode='rs';draw();}},'Forgot password?')):null,
       mode==='in'?h('p',{style:'text-align:center;margin-top:10px'},h('a',{href:'#',style:'color:var(--p);font-weight:700',onclick:e=>{e.preventDefault();mode='sg';draw();}},'New student? Sign up')):null,
-      mode==='up'?h('p',{style:'text-align:center;margin-top:6px'},h('a',{href:'#',style:'color:var(--mu)',onclick:e=>{e.preventDefault();mode='sg';draw();}},'New student? Sign up')):null].filter(Boolean));
+      mode==='rs'?h('p',{style:'text-align:center;margin-top:6px'},h('a',{href:'#',style:'color:var(--mu)',onclick:e=>{e.preventDefault();mode='in';draw();}},'I have an account, log in')):null].filter(Boolean));
   };
   draw();return wrap;
 }
@@ -3435,10 +3452,15 @@ async function manageView(root){
     return sel;
   };
   const approvePending=async list=>{
-    const ids=list.map(p=>p.id);
-    const r=await sb.from('profiles').update({pending:false}).in('id',ids);
-    if(r.error){toast('Could not save');return;}
-    toast(tpl('Approved {n} students',{n:ids.length}));reload();
+    let ok=0,merged=0;
+    for(const p of list){
+      const r=await sb.rpc('admin_approve_student',{p_profile:p.id});
+      if(r.error||!r.data||!r.data.ok)continue;
+      ok++;if(r.data.merged)merged++;
+    }
+    if(!ok){toast('Could not save');return;}
+    toast(tpl('Approved {n} students',{n:ok})+(merged?' · '+tpl('{n} matched to the roster',{n:merged}):''));
+    reload();
   };
   const wl=h('div',{class:'card'});
   root.append(wl);
@@ -3487,6 +3509,21 @@ async function manageView(root){
       toast('Added');reload();
     }},'Save course')));
 
+  const delCourse=async c=>{
+    const r=await sb.rpc('admin_course_delete_info',{p_course:c.id});
+    const d=(r.data&&r.data.ok)?r.data:null;
+    if(!d){toast('Could not load');return;}
+    const lines=d.has_data
+      ? [tpl('This course has {a} attendance records in {s} sessions and {e} enrolled students.',{a:d.attendance,s:d.sessions,e:d.enrollments}),
+         'Deleting the course deletes all of them for good. This cannot be undone.']
+      : ['No attendance or enrollment is attached to this course.'];
+    confirmDialog(tpl('Delete course: {c}',{c:d.name}),lines,'Delete course',async()=>{
+      const x=await sb.rpc('admin_course_delete',{p_course:c.id,p_force:true});
+      if(x.error||!x.data||!x.data.deleted){toast('Could not delete');return;}
+      S.courses=S.courses.filter(y=>y.id!==c.id);
+      toast('Course deleted');reload();
+    });
+  };
   // courses list: teachers + enrolment
   const list=h('div');
   root.append(h('div',{class:'card'},h('h2',{},'Courses, teachers and enrollment'),list));
@@ -3575,6 +3612,10 @@ async function manageView(root){
           for(const part of chunk(del,100))await sb.from('enrollments').delete().eq('course_id',c.id).in('student_id',part);
           boxes.forEach(b=>{if(b.i.checked)have.add(b.s.id);else have.delete(b.s.id);});
           toast('Enrollment saved');}},'Save enrollment')));
+      det.append(h('div',{style:'margin-top:14px;padding-top:10px;border-top:1px solid var(--line)'},
+        h('b',{style:'color:var(--bad)'},'Delete this course'),
+        h('div',{class:'muted'},'Deleting removes the course and everything recorded in it. You are asked first when attendance or exam records exist.'),
+        h('button',{class:'btn sec',style:'margin-top:8px;color:var(--bad);border-color:var(--bbd)',onclick:()=>delCourse(c)},'Delete course')));
     });
     list.append(det);
   }
@@ -3587,13 +3628,13 @@ async function manageView(root){
   const tlist=h('table',{},h('tr',{},['Teacher','Email','Status'].map(x=>h('th',{},x))),
     teachers.filter(t=>t.role==='teacher').map(t=>h('tr',{},h('td',{},t.full_name),h('td',{dir:'ltr'},t.email||''),h('td',{},t.claimed?h('button',{class:'btn sm sec',onclick:()=>mkReset(t,tmsg)},'Reset code'):tpl('Activation code: {c}',{c:t.invite_code||''})))));
   root.append(h('div',{class:'card'},h('h2',{},'Add teacher'),
-    h('p',{class:'muted'},'Enter the name and email. You get an activation code to give the teacher; they activate their own account from the login screen and choose their password.'),
+    h('p',{class:'muted'},'Enter the name and email. You get a password to give the teacher; they log in with it and can change it later with Forgot password.'),
     h('div',{class:'row'},tn,te,h('button',{class:'btn',onclick:async()=>{
       if(!tn.value.trim()||!te.value.trim()){toast('Enter the name and email');return;}
-      const code=rnd6();
-      const r=await sb.from('profiles').insert({full_name:tn.value.trim(),role:'teacher',email:te.value.trim().toLowerCase(),invite_code:code,claimed:false});
-      if(r.error){toast('Email already used, or an error');return;}
-      tmsg.textContent=tpl('Added. Activation code for {n}: {code}',{n:tn.value.trim(),code});tmsg.style.fontWeight='700';toast('Added');setTimeout(reload,4000);
+      const pw=genPw();
+      const r=await sb.rpc('admin_add_teacher',{p_name:tn.value.trim(),p_email:te.value.trim(),p_password:pw});
+      if(r.error||!r.data||!r.data.ok){toast('Email already used, or an error');return;}
+      tmsg.textContent=tpl('Added. Email {e} · password {p}',{e:te.value.trim().toLowerCase(),p:pw});tmsg.style.fontWeight='700';toast('Added');setTimeout(reload,6000);
     }},'Add')),tmsg,h('div',{class:'scroll',style:'margin-top:10px'},tlist)));
 
   // import students
