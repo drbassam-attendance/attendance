@@ -2505,6 +2505,15 @@ Object.assign(AR,{
  "{n} confirmed from the waiting list":"اتأكد {n} من قائمة الانتظار",
  "A student who signed up himself and is still waiting for approval is confirmed automatically when his name or email is in the file, and his university ID from the file replaces the temporary number.":"الطالب اللي سجل نفسه ولسه في قائمة الانتظار بيتأكد لوحده لو اسمه أو إيميله في الملف، ورقمه الجامعي من الملف بياخد مكان الرقم المؤقت."
 });
+Object.assign(AR,{
+ "Student report":"تقرير طالب",
+ "One student in every course: attendance and absence. Search by name or number.":"طالب واحد في كل المواد: الحضور والغياب. ابحث بالاسم أو الرقم.",
+ "Search by name or number":"ابحث بالاسم أو الرقم",
+ "Type a name or a number":"اكتب اسم أو رقم",
+ "No student matches":"مفيش طالب بالبحث ده",
+ "Not enrolled in any course.":"مش مسجل في أي مادة.",
+ "{a} of {b}":"{a} من {b}"
+});
 function T(x){if(LANG!=='ar')return x;const k=String(x);return Object.prototype.hasOwnProperty.call(AR,k)?AR[k]:k;}
 function tpl(en,vars){let out=T(en);for(const k in (vars||{}))out=out.split('{'+k+'}').join(String(vars[k]));return out;}
 function applyLang(l){
@@ -2674,7 +2683,7 @@ function loginView(){
           err.textContent=T(error&&/already|registered/i.test(error.message)?'This email is already registered':'Could not sign up, check your name, email and section');
           err.hidden=false;return;}
         await loadProfile();render();}});
-      f.append(h('label',{},'Full name (four parts)'),nm,h('label',{},'Email'),sEm,h('label',{},'Section'),sSec,h('label',{},'Choose a password (at least 6 characters)'),sPw,err,sBtn);
+      f.append(h('label',{},'Full name (four parts)'),nm,h('label',{},'Section'),sSec,h('label',{},'Email'),sEm,h('label',{},'Choose a password (at least 6 characters)'),sPw,err,sBtn);
       wrap.replaceChildren(h('img',{class:'logo',src:ICON,alt:''}),h('h1',{},'Attendance System'),
         h('p',{class:'sub'},'Sign up'),f,
         h('p',{style:'text-align:center;margin-top:18px'},h('a',{href:'#',style:'color:var(--p);font-weight:700',onclick:e=>{e.preventDefault();mode='in';draw();}},'I have an account, log in')));
@@ -2709,6 +2718,7 @@ function loginView(){
       h('p',{class:'sub'},mode==='in'?'Already registered? Log in with your email and password':mode==='up'?'First-time login':'Reset password'),f,
       h('p',{style:'text-align:center;margin-top:18px'},h('a',{href:'#',style:'color:var(--p);font-weight:700',onclick:e=>{e.preventDefault();mode=mode==='in'?'up':'in';draw();}},mode==='in'?'First-time login':'I have an account, log in')),
       mode==='in'?h('p',{style:'text-align:center;margin-top:6px'},h('a',{href:'#',style:'color:var(--p);font-weight:700',onclick:e=>{e.preventDefault();mode='rs';draw();}},'Forgot password?')):null,
+      mode==='in'?h('p',{style:'text-align:center;margin-top:10px'},h('a',{href:'#',style:'color:var(--p);font-weight:700',onclick:e=>{e.preventDefault();mode='sg';draw();}},'New student? Sign up')):null,
       mode==='up'?h('p',{style:'text-align:center;margin-top:6px'},h('a',{href:'#',style:'color:var(--mu)',onclick:e=>{e.preventDefault();mode='sg';draw();}},'New student? Sign up')):null].filter(Boolean));
   };
   draw();return wrap;
@@ -3187,6 +3197,54 @@ function reportsView(root){
     const blob=new Blob(['\ufeff'+lines.map(l=>l.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')],{type:'text/csv'});
     const a=h('a',{href:URL.createObjectURL(blob),download:`attendance-${c.code||'course'}.csv`});document.body.append(a);a.click();a.remove();
   }
+  /* ---------- one student, every course ---------- */
+  const srOut=h('div'),srList=h('div',{style:'margin-top:8px'});
+  const srQ=h('input',{placeholder:'Search by name or number',dir:'auto',autocomplete:'off'});
+  let srStudents=null;
+  async function studentReport(st){
+    srOut.replaceChildren(h('div',{class:'empty'},'Calculating…'));
+    const rows=[];
+    for(const c of courses){
+      const {data:en}=await sb.from('enrollments').select('home_day').eq('course_id',c.id).eq('student_id',st.id).maybeSingle();
+      const ses=await fetchAll(()=>sb.from('sessions').select('id,session_date,is_off_day').eq('course_id',c.id).order('session_date'));
+      let att=[];
+      if(ses.length){const r=await sb.from('attendance').select('session_id,student_id,status,reviewed').eq('student_id',st.id).in('session_id',ses.map(x=>x.id).slice(0,400));att=r.data||[];}
+      if(!en&&!att.length)continue;
+      if(c.kind==='exam'){
+        const ex=new Set(ses.filter(x=>x.session_date===c.event_date).map(x=>x.id));
+        rows.push({c,exam:true,attended:att.some(a=>ex.has(a.session_id)&&(a.status==='present'||a.status==='late'))});
+        continue;
+      }
+      rows.push({c,st:lectureStats(ses,[{student_id:st.id,home_day:en?en.home_day:null}],att).rows[0]});
+    }
+    const cname=c=>c.name+(c.code?` (${c.code})`:'');
+    const t=h('table',{},
+      h('tr',{},['Course','Lectures held','Attended','Absent','Under review','Rate'].map(x=>h('th',{},x))),
+      rows.map(r=>r.exam
+        ? h('tr',{},h('td',{},cname(r.c),h('small',{class:'muted',style:'display:block'},T('Exam')+(r.c.event_date?' · '+fmtD(r.c.event_date):''))),
+            h('td',{colspan:'5',style:r.attended?'color:var(--ok);font-weight:700':'color:var(--mu)'},r.attended?T('Attended'):T('Did not check in')))
+        : h('tr',{},h('td',{},cname(r.c),h('small',{class:'muted',style:'display:block'},r.st.home_day==null?'':T(DAYN[r.st.home_day]))),
+            h('td',{},r.st.held.length),h('td',{},r.st.pre),h('td',{},r.st.abs),h('td',{},r.st.pend||''),
+            h('td',{style:r.st.pct<75?'color:var(--bad);font-weight:700':''},r.st.pct+'%'))));
+    srOut.replaceChildren(
+      h('h2',{},st.full_name),
+      h('div',{class:'muted',style:'margin-bottom:8px'},[st.student_no||'',st.section||'',st.bylaw?bylawTxt(st.bylaw):''].filter(Boolean).join(' · ')),
+      rows.length?h('div',{class:'scroll'},t):h('div',{class:'empty'},'Not enrolled in any course.'));
+  }
+  const srSearch=async()=>{
+    const t=srQ.value.trim().toLowerCase();
+    if(!t){srList.replaceChildren(h('div',{class:'muted'},'Type a name or a number'));return;}
+    if(!srStudents){
+      srList.replaceChildren(h('div',{class:'muted'},'Loading…'));
+      srStudents=await fetchAll(()=>sb.from('profiles').select('id,full_name,student_no,section,cohort,bylaw').eq('role','student').order('full_name'));
+    }
+    const m=srStudents.filter(x=>String(x.full_name||'').toLowerCase().includes(t)||String(x.student_no||'').toLowerCase().includes(t));
+    srList.replaceChildren(...(m.length?m.slice(0,15).map(x=>h('button',{class:'btn sec',style:'display:block;width:100%;text-align:start;margin:6px 0',onclick:()=>studentReport(x)},x.full_name+' · '+(x.student_no||'')+(x.section?' · '+x.section:''))):[h('div',{class:'muted'},'No student matches')]));
+  };
+  srQ.oninput=srSearch;
+  root.append(h('div',{class:'card noprint'},h('h2',{},'Student report'),
+    h('p',{class:'muted'},'One student in every course: attendance and absence. Search by name or number.'),
+    srQ,srList),h('div',{class:'card'},srOut));
   root.append(h('div',{class:'card noprint'},h('h2',{},'Reports'),
     h('label',{},'Course'),sel,
     h('div',{class:'row'},h('div',{},h('label',{},'From'),from),h('div',{},h('label',{},'To'),to)),
@@ -3238,7 +3296,7 @@ async function mineView(root){
 async function cardView(root){
   const p=S.profile;
   try{await loadQR();}catch(e){root.append(h('div',{class:'err'},'Could not load the QR library. Check your connection.'));return;}
-  const code=p.card_code||('S'+(p.student_no||''));
+  const code=String(p.student_no||p.card_code||'');
   const svg=makeQR(code,6);
   const {data:en}=await sb.from('enrollments').select('course_id,home_day').eq('student_id',p.id);
   const hm=Object.fromEntries((en||[]).map(e=>[e.course_id,e.home_day]));
@@ -3246,7 +3304,7 @@ async function cardView(root){
   root.append(...[h('div',{class:'card idcard'},
     h('div',{class:'idh'},'Attendance card'),
     h('h2',{style:'text-align:center;margin:12px 0 6px'},p.full_name),
-    row('ID',p.student_no),row('Email',p.email),row('Section',p.section),row('Card code',code),
+    row('ID',p.student_no),row('Email',p.email),row('Section',p.section),
     h('div',{class:'qrwrap','.innerHTML':svg}),
     h('div',{class:'muted',style:'text-align:center;direction:ltr'},code),
     h('div',{class:'row noprint',style:'margin-top:12px'},
@@ -3568,9 +3626,9 @@ async function manageView(root){
         if(!cand){const same=pend.filter(p=>normName(p.full_name)===normName(row.full_name));if(same.length===1)cand=same[0];}
         if(cand){conf.push({row,p:cand});pend.splice(pend.indexOf(cand),1);}else news.push(row);
       }
-      for(const part of chunk(news,200)){const r=await sb.from('profiles').insert(part.map(p=>({full_name:p.full_name,role:'student',student_no:p.student_no,email:p.email||null,cohort:p.cohort||null,section:p.section||null,bylaw:p.bylaw||null,card_code:'S'+p.student_no,invite_code:p.student_no,claimed:false,pending:false})));if(r.error)throw r.error;}
+      for(const part of chunk(news,200)){const r=await sb.from('profiles').insert(part.map(p=>({full_name:p.full_name,role:'student',student_no:p.student_no,email:p.email||null,cohort:p.cohort||null,section:p.section||null,bylaw:p.bylaw||null,card_code:p.student_no,invite_code:p.student_no,claimed:false,pending:false})));if(r.error)throw r.error;}
       for(const part of chunk(olds,200)){const r=await sb.from('profiles').upsert(part.map(p=>({student_no:p.student_no,role:'student',full_name:p.full_name,email:p.email||null,cohort:p.cohort||null,section:p.section||null,bylaw:p.bylaw||null})),{onConflict:'student_no'});if(r.error)throw r.error;}
-      for(const c of conf){const r=await sb.from('profiles').update({full_name:c.row.full_name,student_no:c.row.student_no,card_code:'S'+c.row.student_no,email:c.row.email||c.p.email,cohort:c.row.cohort||null,section:c.row.section||c.p.section||null,bylaw:c.row.bylaw||null,pending:false}).eq('id',c.p.id);if(r.error)throw r.error;}
+      for(const c of conf){const r=await sb.from('profiles').update({full_name:c.row.full_name,student_no:c.row.student_no,card_code:c.row.student_no,email:c.row.email||c.p.email,cohort:c.row.cohort||null,section:c.row.section||c.p.section||null,bylaw:c.row.bylaw||null,pending:false}).eq('id',c.p.id);if(r.error)throw r.error;}
       // enrolment
       const byCode=Object.fromEntries(S.courses.filter(c=>c.code).map(c=>[c.code.toLowerCase(),c.id]));
       const want=[];
@@ -3591,7 +3649,7 @@ async function manageView(root){
         asec=h('input',{placeholder:'Section (e.g. A1)',dir:'ltr'}),aco=h('input',{placeholder:'Cohort',dir:'ltr'}),
         aem=h('input',{type:'email',placeholder:'Email (optional)',dir:'ltr'});
   root.append(h('div',{class:'card'},h('h2',{},'Add student'),
-    h('p',{class:'muted'},'Add one student to the roster. The ID becomes his card code (S + ID) and his activation code.'),
+    h('p',{class:'muted'},'Add one student to the roster. The ID is his card code and his activation code.'),
     h('div',{class:'row'},an,ai),
     h('div',{class:'row',style:'margin-top:6px'},asec,aco),
     h('div',{class:'row',style:'margin-top:6px'},aem),
@@ -3600,7 +3658,7 @@ async function manageView(root){
       if(!nm||!sid){toast('Enter the name and the ID');return;}
       const dup=await sb.from('profiles').select('id').eq('student_no',sid).maybeSingle();
       if(dup.data){toast('This ID is already in the roster');return;}
-      const r=await sb.from('profiles').insert({full_name:nm,role:'student',student_no:sid,email:aem.value.trim()||null,cohort:aco.value.trim()||null,section:asec.value.trim()||null,card_code:'S'+sid,invite_code:sid,claimed:false});
+      const r=await sb.from('profiles').insert({full_name:nm,role:'student',student_no:sid,email:aem.value.trim()||null,cohort:aco.value.trim()||null,section:asec.value.trim()||null,card_code:sid,invite_code:sid,claimed:false});
       if(r.error){toast('Could not save');return;}
       toast(tpl('{n} added',{n:nm}));reload();}},'Add student')));
 
@@ -3615,16 +3673,16 @@ async function manageView(root){
   };
   const q=h('input',{placeholder:'Search by name, ID, cohort or section'});
   const tb=h('table',{});
+  const cnt=h('div',{class:'muted',style:'margin-top:6px'});
   const draw=()=>{
     const t=q.value.trim().toLowerCase();
-    const rows=students.filter(s=>!t||[s.full_name,s.student_no,s.cohort,s.section,s.bylaw,s.email].some(v=>String(v||'').toLowerCase().includes(t))).slice(0,150);
-    tb.replaceChildren(h('tr',{},['Student','ID','Cohort','Section','Bylaw','Email','Card code','Status',''].map(x=>h('th',{},x))),
-      ...rows.map(s=>{const ci=h('input',{'.value':s.card_code||'',dir:'ltr',style:'min-height:36px;padding:6px 8px;min-width:90px'});
-        return h('tr',{},h('td',{},s.full_name),h('td',{},s.student_no||''),h('td',{},s.cohort||''),h('td',{},sectionSelect(s)),h('td',{},s.bylaw?bylawShort(s.bylaw):''),h('td',{dir:'ltr'},s.email||''),h('td',{},ci),h('td',{},s.claimed?h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},h('button',{class:'btn sm',onclick:()=>newPw(s)},'New password'),h('button',{class:'btn sm sec',onclick:()=>mkReset(s,tmsg)},'Reset code')):h('span',{class:'muted'},'Not activated')),
-          h('td',{},h('button',{class:'btn sm sec',onclick:async()=>{const r=await sb.from('profiles').update({card_code:ci.value.trim()||null}).eq('id',s.id);toast(r.error?'Code already used, or an error':'Saved');}},'Save')));}));
+    const rows=students.filter(s=>!t||[s.full_name,s.student_no,s.cohort,s.section,s.bylaw,s.email].some(v=>String(v||'').toLowerCase().includes(t)));
+    tb.replaceChildren(h('tr',{},['Student','ID','Cohort','Section','Bylaw','Email','Status'].map(x=>h('th',{},x))),
+      ...rows.map(s=>h('tr',{},h('td',{},s.full_name),h('td',{},s.student_no||''),h('td',{},s.cohort||''),h('td',{},sectionSelect(s)),h('td',{},s.bylaw?bylawShort(s.bylaw):''),h('td',{dir:'ltr'},s.email||''),
+        h('td',{},s.claimed?h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},h('button',{class:'btn sm',onclick:()=>newPw(s)},'New password'),h('button',{class:'btn sm sec',onclick:()=>mkReset(s,tmsg)},'Reset code')):h('span',{class:'muted'},'Not activated')))));
+    cnt.textContent=tpl('{a} of {b}',{a:rows.length,b:students.length});
   };q.oninput=draw;draw();
-  root.append(h('div',{class:'card'},h('h2',{},tpl('Students ({n})',{n:students.length})),q,pm,h('div',{class:'scroll',style:'margin-top:8px'},tb),
-    students.length>150?h('div',{class:'muted'},'Showing the first 150, use search'):null));
+  root.append(h('div',{class:'card'},h('h2',{},tpl('Students ({n})',{n:students.length})),q,pm,h('div',{class:'scroll',style:'margin-top:8px'},tb),cnt));
 }
 boot();
 
